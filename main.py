@@ -36,6 +36,24 @@ def clear_output_dir(path):
             shutil.rmtree(target)
 
 
+def verify(data):
+    """Check the written bytes against the gate: UTF-8 text, 1-199 chars,
+    a single line, not whitespace-only, no trailing newline, and no
+    control characters (the star rating is the only non-ASCII content)."""
+    if data != REVIEW.encode("utf-8"):
+        return "entry.txt differs from REVIEW"
+    text = data.decode("utf-8")
+    if not (1 <= len(text) <= 199):
+        return f"{len(text)} chars, need 1-199"
+    if text != text.strip() or "\n" in text or "\r" in text:
+        return "not a single clean line"
+    if any(ord(ch) < 0x20 for ch in text):
+        return "contains a control character"
+    if not text.startswith("\u2605\u2605\u2605\u2606\u2606 "):
+        return "missing the 3-star Yelp rating prefix"
+    return None
+
+
 def main():
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
@@ -46,21 +64,14 @@ def main():
     with open(entry_path, "wb") as fh:
         fh.write(data)
 
-    # Read it back and verify byte for byte: single line, 1-199 chars,
-    # UTF-8, not whitespace-only, no trailing newline.
+    # Read it back and verify byte for byte against the gate.
     with open(entry_path, "rb") as fh:
         written = fh.read()
-    if written != data:
-        print("verification failed: entry.txt differs from REVIEW", file=sys.stderr)
+    problem = verify(written)
+    if problem is not None:
+        print(f"verification failed: {problem}", file=sys.stderr)
         return 1
-    text = written.decode("utf-8")
-    if not (1 <= len(text) <= 199):
-        print(f"verification failed: {len(text)} chars, need 1-199", file=sys.stderr)
-        return 1
-    if text != text.strip() or "\n" in text or "\r" in text:
-        print("verification failed: not a single clean line", file=sys.stderr)
-        return 1
-    print(f"wrote {len(text)} chars to {entry_path}")
+    print(f"wrote {len(written.decode('utf-8'))} chars to {entry_path}")
     return 0
 
 
